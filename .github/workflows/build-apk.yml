@@ -1,0 +1,54 @@
+name: Build Thin APK (MUnique OpenMU)
+on:
+  workflow_dispatch:
+    inputs:
+      server_ip:
+        description: IP LAN hoac domain cua server OpenMU (MUnique)
+        required: true
+      data_tag:
+        description: Tag goi du lieu tren GitHub Releases
+        required: true
+        default: data-4d84c87220b2efe3
+      data_url:
+        description: Link tai MuMain-data-*.tar.gz
+        required: true
+        default: https://github.com/sven-n/MuMain/releases/download/data-4d84c87220b2efe3/MuMain-data-4d84c87220b2efe3.tar.gz
+      sha256_url:
+        description: Link tai file .sha256 tuong ung
+        required: true
+        default: https://github.com/sven-n/MuMain/releases/download/data-4d84c87220b2efe3/MuMain-data-4d84c87220b2efe3.tar.gz.sha256
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Cai cong cu
+        run: sudo apt-get update && sudo apt-get install -y ninja-build zip unzip file
+      - name: Build APK mong (khong nhung 436MB data)
+        env:
+          SERVER_IP: ${{ inputs.server_ip }}
+          DATA_TAG: ${{ inputs.data_tag }}
+          DATA_URL: ${{ inputs.data_url }}
+          SHA256_URL: ${{ inputs.sha256_url }}
+        run: bash build-apk.sh "$SERVER_IP" "$DATA_TAG" "$DATA_URL" "$SHA256_URL"
+      - name: Tai APK len Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MU-OpenMU-thin-vi
+          path: |
+            out/MU-OpenMU-thin-vi.apk
+            out/SHA256SUMS.txt
+      - name: Dang APK len Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "apk-${{ github.run_number }}" out/MU-OpenMU-thin-vi.apk out/SHA256SUMS.txt --title "OpenMU Thin APK ${{ github.run_number }}" --notes "Ban APK mong arm64 — tu tai du lieu ${{ inputs.data_tag }} tu GitHub Releases khi mo lan dau"
